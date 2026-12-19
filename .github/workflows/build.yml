@@ -19,6 +19,10 @@ jobs:
   build:
     name: Build and publish OCI image
     runs-on: ubuntu-24.04
+    env:
+      # Avoid uploading optional Buildx build-record artifacts when the
+      # repository's GitHub Actions artifact quota is exhausted.
+      DOCKER_BUILD_SUMMARY: false
     steps:
       - name: Free runner disk space
         shell: bash
