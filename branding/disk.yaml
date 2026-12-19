@@ -1,14 +1,15 @@
-# Custom bootc disk layout for ALTECH OS.
-# The final root partition intentionally has no fixed size so it consumes
-# the remaining virtual-disk capacity instead of being capped at the
-# image-builder default size.
+# Custom bootc disk layout for ALTECH OS (x86_64 UEFI).
+# Use fstab-generated mounts so the installed system resolves the actual
+# filesystem UUIDs from the final QCOW2 partition table.
+# The BIOS boot partition is required by bootupd.
 rootfs_size_multiplier: 3.0
-mount_configuration: "units"
+mount_configuration: "fstab"
 partition_table:
   type: "gpt"
   partitions:
     - size: "1 MiB"
       type: "21686148-6449-6e6F-744e-656564454649"
+      label: "BIOS-BOOT"
       bootable: true
     - size: "200 MiB"
       type: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
@@ -16,7 +17,7 @@ partition_table:
       payload:
         type: "vfat"
         mountpoint: "/boot/efi"
-        label: "ESP"
+        label: "EFI-SYSTEM"
         fstab_options: "defaults,uid=0,gid=0,umask=077,shortname=winnt"
         fstab_freq: 0
         fstab_passno: 2
@@ -25,17 +26,17 @@ partition_table:
       payload_type: "filesystem"
       payload:
         type: "ext4"
-        label: "boot"
         mountpoint: "/boot"
+        label: "boot"
         fstab_options: "defaults"
         fstab_freq: 0
         fstab_passno: 0
-    - type: "44479540-f297-41b2-9af7-d131d5f0458a"
+    - type: "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
       payload_type: "filesystem"
       payload:
         type: "ext4"
-        label: "root"
         mountpoint: "/"
+        label: "root"
         fstab_options: "defaults"
         fstab_freq: 0
         fstab_passno: 0
