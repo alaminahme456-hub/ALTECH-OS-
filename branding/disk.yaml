@@ -2,6 +2,7 @@
 # The final root partition intentionally has no fixed size so it consumes
 # the remaining virtual-disk capacity instead of being capped at the
 # image-builder default size.
+rootfs_size_multiplier: 3.0
 mount_configuration: "units"
 partition_table:
   type: "gpt"
