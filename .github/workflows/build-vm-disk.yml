@@ -1,0 +1,81 @@
+name: Build ALTECH OS virtual disk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-vm-disk.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: altech-os-vm-disk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-qcow2:
+    name: Create bootable QCOW2 disk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          echo "Disk space before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/local/share/powershell /usr/share/swift /usr/local/.ghcup
+          sudo apt-get clean
+          docker system prune --all --force --volumes || true
+          docker builder prune --all --force || true
+          echo "Disk space after cleanup:"
+          df -h /
+
+      - name: Check out ALTECH OS
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | sudo podman login ghcr.io \
+            --username "${{ github.actor }}" --password-stdin
+
+      - name: Pull the published ALTECH OS image
+        shell: bash
+        run: |
+          sudo podman pull ghcr.io/alaminahme456-hub/altech-os:latest
+          sudo podman image inspect ghcr.io/alaminahme456-hub/altech-os:latest
+
+      - name: Build QCOW2 virtual disk
+        uses: osbuild/image-builder-action@a56f95dd77327e604a4f4d9fc06a9641313fda36
+        with:
+          image_type: qcow2
+          bootc_ref: ghcr.io/alaminahme456-hub/altech-os:latest
+          bootc_default_fs: ext4
+
+      - name: Verify generated disk
+        shell: bash
+        run: |
+          echo "Generated files:"
+          find output -maxdepth 5 -type f -printf '%p (%s bytes)\n'
+          DISK="$(find output -type f -name '*.qcow2' -print -quit)"
+          test -n "$DISK" || { echo "::error::No QCOW2 disk was generated"; exit 1; }
+          qemu-img info "$DISK"
+          sha256sum "$DISK" | tee output/altech-os-qcow2.sha256
+          echo "QCOW2_PATH=$DISK" >> "$GITHUB_ENV"
+
+      - name: Upload ALTECH OS virtual disk
+        uses: actions/upload-artifact@v4
+        with:
+          name: altech-os-qcow2
+          path: |
+            ${{ env.QCOW2_PATH }}
+            output/altech-os-qcow2.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
