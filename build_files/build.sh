@@ -52,9 +52,9 @@ Theme=altgaming
 ShowDelay=0
 EOF
 
-# Ensure dracut includes Plymouth and rebuild the image's initramfs.
-# bootc images must carry this change in the image itself; runtime
-# rpm-ostree initramfs customization is intentionally not used.
+# Ensure dracut includes Plymouth and rebuild the bootc initramfs.
+# Bazzite's own build tooling discovers the target kernel through
+# kernel-install rather than assuming /usr/lib/modules contains a directory.
 install -D -m 0644 /dev/null /usr/lib/dracut/dracut.conf.d/10-altech-plymouth.conf
 cat > /usr/lib/dracut/dracut.conf.d/10-altech-plymouth.conf <<'EOF'
 add_dracutmodules+=" plymouth "
@@ -65,13 +65,35 @@ test -s /usr/lib64/plymouth/script.so -o -s /usr/lib/plymouth/script.so
 test -s /usr/share/plymouth/themes/altgaming/altgaming.plymouth
 test -s /usr/share/plymouth/themes/altgaming/altgaming.script
 test -x /usr/bin/dracut
+test -x /usr/bin/kernel-install
 
-kver="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort -V | tail -n 1)"
+# kernel-install is the discovery mechanism used by upstream Bazzite's
+# installer. Only accept entries that actually have a kernel image.
+kver="$(kernel-install list --json pretty | jq -r '[.[] | select(.has_kernel == true) | .version] | sort | last // empty')"
+
+# Keep a filesystem fallback for images where kernel-install's JSON listing
+# is unavailable, but never silently build an initramfs for an unknown kernel.
+if [[ -z "$kver" ]]; then
+  for candidate in /usr/lib/modules/*; do
+    [[ -d "$candidate" ]] || continue
+    if [[ -s "$candidate/vmlinuz" ]]; then
+      kver="${candidate##*/}"
+    fi
+  done
+fi
+
 if [[ -z "$kver" || ! -d "/usr/lib/modules/$kver" ]]; then
-  echo "Could not identify the kernel version for initramfs generation" >&2
+  echo "Unable to locate an installed kernel for bootc initramfs generation." >&2
+  echo "kernel-install inventory:" >&2
+  kernel-install list --json pretty >&2 || true
+  echo "Contents of /usr/lib/modules:" >&2
+  ls -la /usr/lib/modules >&2 || true
   exit 1
 fi
-DRACUT_NO_XATTR=1 dracut --force "/usr/lib/modules/$kver/initramfs.img" "$kver"
+
+echo "Regenerating ALTECH OS initramfs for kernel: $kver"
+DRACUT_NO_XATTR=1 dracut --force --reproducible --no-hostonly \
+  "/usr/lib/modules/$kver/initramfs.img" "$kver"
 test -s "/usr/lib/modules/$kver/initramfs.img"
 
 echo "ALTECH OS branding installed"
