@@ -2,8 +2,12 @@
 # Upstream base is Bazzite; ALTECH customizations are added in build_files/.
 FROM ghcr.io/ublue-os/bazzite:stable
 
-# Install the ALTECH desktop wallpaper as a system-wide background asset.
+# Install the Plymouth scripting plugin used by the ALTGAMING boot theme.
+RUN dnf install -y plymouth-plugin-script && dnf clean all
+
+# Install ALTECH visual assets and the early-boot Plymouth theme.
 COPY branding/altech-os-wallpaper.svg /usr/share/backgrounds/altech-os/altech-os-wallpaper.svg
+COPY branding/plymouth/altgaming/ /usr/share/plymouth/themes/altgaming/
 
 COPY build_files/build.sh /tmp/altech-build.sh
 RUN chmod +x /tmp/altech-build.sh && /tmp/altech-build.sh && rm -f /tmp/altech-build.sh
