@@ -2,10 +2,10 @@ name: Build ALTECH OS virtual disk
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["Build ALTECH OS image"]
+    types: [completed]
     branches: [main]
-    paths:
-      - ".github/workflows/build-vm-disk.yml"
 
 permissions:
   contents: read
@@ -18,6 +18,7 @@ concurrency:
 jobs:
   build-qcow2:
     name: Create bootable QCOW2 disk
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -68,7 +69,7 @@ jobs:
         shell: bash
         run: |
           echo "Generated files:"
-          find output -maxdepth 5 -type f -printf '%p (%s bytes)\n'
+          find output -maxdepth 5 -type f -printf '%p (%s bytes)\\n'
           DISK="$(find output -type f -name '*.qcow2' -print -quit)"
           test -n "$DISK" || { echo "::error::No QCOW2 disk was generated"; exit 1; }
           qemu-img info "$DISK"
