@@ -58,6 +58,12 @@ jobs:
           bootc_ref: ghcr.io/alaminahme456-hub/altech-os:latest
           bootc_default_fs: ext4
 
+      - name: Install QCOW2 inspection tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-utils
+
       - name: Verify generated disk
         shell: bash
         run: |
