@@ -1,0 +1,53 @@
+# ALTGAMING Plymouth theme
+# Minimal black boot screen with gold wordmark and animated green status ring.
+
+Window.SetBackgroundTopColor(0.008, 0.008, 0.012);
+Window.SetBackgroundBottomColor(0.008, 0.008, 0.012);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+center_x = screen_width / 2;
+center_y = screen_height / 2;
+
+logo_image = Image.Text("ALTGAMING", 1.0, 0.72, 0.20);
+logo_sprite = Sprite(logo_image);
+logo_sprite.SetPosition(center_x - logo_image.GetWidth() / 2,
+                        center_y - logo_image.GetHeight() / 2 - 24, 20);
+
+subtitle_image = Image.Text("SYSTEM STARTING", 0.48, 0.52, 0.55);
+subtitle_sprite = Sprite(subtitle_image);
+subtitle_sprite.SetPosition(center_x - subtitle_image.GetWidth() / 2,
+                            center_y + 74, 20);
+
+dot_image = Image.Text("●", 0.20, 0.88, 0.38);
+dot_width = dot_image.GetWidth();
+dot_height = dot_image.GetHeight();
+ring_y = center_y + 34;
+ring_offset = 15;
+
+dots = [];
+for (i = 0; i < 4; i++) {
+    dots[i] = Sprite(dot_image);
+    dots[i].SetZ(30);
+    dots[i].SetOpacity(0.22);
+}
+
+dots[0].SetPosition(center_x - dot_width / 2, ring_y - ring_offset - dot_height / 2);
+dots[1].SetPosition(center_x + ring_offset - dot_width / 2, ring_y - dot_height / 2);
+dots[2].SetPosition(center_x - dot_width / 2, ring_y + ring_offset - dot_height / 2);
+dots[3].SetPosition(center_x - ring_offset - dot_width / 2, ring_y - dot_height / 2);
+
+frame = 0;
+fun refresh_callback() {
+    active_dot = Math.Int(frame / 7) % 4;
+    for (i = 0; i < 4; i++) {
+        if (i == active_dot) {
+            dots[i].SetOpacity(1.0);
+        } else {
+            dots[i].SetOpacity(0.22);
+        }
+    }
+    frame++;
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
