@@ -1,4 +1,5 @@
 name: Build ALTECH OS image
+# Rebuild after the QCOW2 root filesystem sizing adjustment.
 
 on:
   workflow_dispatch:
