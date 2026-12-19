@@ -6,7 +6,7 @@ ALTECH OS is a planned, custom Linux distribution focused on gaming laptops, wit
 
 ## Project status
 
-Early foundation. This repository currently defines a first custom image based on the Bazzite Universal Blue image. It is not yet a finished installer or a validated release.
+Early development. The first branding milestone is now included in the custom Bazzite-based image: ALTECH OS system identity, terminal welcome text, branding metadata and a system-wide wallpaper asset. The wallpaper is installed but is not yet forced as the default Plasma wallpaper. This repository does not yet produce a bootable installer ISO.
 
 ## Design goals
 
@@ -26,11 +26,21 @@ Early foundation. This repository currently defines a first custom image based o
 
 Bazzite is used as an upstream foundation; ALTECH OS is an independent customization project and is not an official Bazzite or Valve product.
 
+## Branding included
+
+- Distribution display name: **ALTECH OS - Laptop Gaming Edition**
+- Terminal login banner and welcome message.
+- Machine-readable branding metadata at `/usr/share/altech-os/branding.json`.
+- Black, gold and green ALTECH wallpaper asset at `/usr/share/backgrounds/altech-os/altech-os-wallpaper.svg`.
+
+The upstream Fedora/Bazzite compatibility identifiers are retained in `/etc/os-release`; only the human-readable distribution identity is customized.
+
 ## Repository layout
 
 ```text
 .
 ├── .github/workflows/   # Automated image build
+├── branding/            # ALTECH visual assets
 ├── build_files/         # Build-time customization scripts
 ├── Containerfile        # Custom image definition
 ├── image-template.env   # Image metadata
@@ -47,6 +57,7 @@ Bazzite is used as an upstream foundation; ALTECH OS is an independent customiza
 
 ## Current limitations
 
+- The wallpaper is installed as an available system asset; default Plasma wallpaper selection still needs to be configured and tested.
 - No ALTECH desktop shell or installer has been implemented yet.
 - Hardware support and game compatibility are not yet certified.
 - A 4 GB RAM laptop may be suitable for basic desktop use, but modern games commonly require more memory and stronger graphics hardware.
