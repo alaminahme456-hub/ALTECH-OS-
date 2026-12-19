@@ -32,7 +32,7 @@ Bazzite is used as an upstream foundation; ALTECH OS is an independent customiza
 - Terminal login banner and welcome message.
 - Machine-readable branding metadata at `/usr/share/altech-os/branding.json`.
 - Black, gold and green ALTECH wallpaper asset at `/usr/share/backgrounds/altech-os/altech-os-wallpaper.svg`.
-- ALTGAMING animated Plymouth startup theme, included in the image initramfs.
+- ALTGAMING animated Plymouth startup theme, configured for inclusion in the image initramfs; successful build and hardware boot verification are pending.
 
 The upstream Fedora/Bazzite compatibility identifiers are retained in `/etc/os-release`; only the human-readable distribution identity is customized.
 
@@ -59,7 +59,7 @@ The upstream Fedora/Bazzite compatibility identifiers are retained in `/etc/os-r
 ## Current limitations
 
 - The wallpaper is installed as an available system asset; default Plasma wallpaper selection still needs to be configured and tested.
-- The ALTGAMING Plymouth theme is configured and included in the generated initramfs; its appearance and handoff must still be verified on physical laptop hardware.
+- The ALTGAMING Plymouth theme is configured, but initramfs generation and physical laptop boot verification are still pending.
 - No ALTECH desktop shell or installer has been implemented yet.
 - Hardware support and game compatibility are not yet certified.
 - A 4 GB RAM laptop may be suitable for basic desktop use, but modern games commonly require more memory and stronger graphics hardware.
