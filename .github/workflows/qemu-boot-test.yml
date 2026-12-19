@@ -76,9 +76,99 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f \
-            \( -name 'OVMF_CODE_4M.fd' -o -name 'OVMF_CODE.fd' \) -print -quit)"
-          test -n "$OVMF_CODE" || { echo "::error::UEFI OVMF firmware not found"; exit 1; }
+          echo "Installed OVMF firmware files:"
+          dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\.fd
+          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
+          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
+          timeout --signal=TERM 100s qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -cpu max \
+            -m 4096 \
+            -smp 2 \
+            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
+            -bios "$OVMF_CODE" \
+            -display none \
+            -serial file:altech-qemu-serial.log \
+            -monitor none \
+            -no-reboot &
+          QEMU_PID=$!
+
+          sleep 75
+          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            wait "$QEMU_PID" || true
+            echo "::error::QEMU exited before the boot smoke-test window completed."
+            exit 1
+          fi
+
+          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
+          kill -TERM "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
+          echo "Serial output (may be empty if the guest does not use a serial console):"
+          if [[ -f altech-qemu-serial.log ]]; then
+            tail -n 120 altech-qemu-serial.log
+          fi
+
+      - name: Upload QEMU boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: altech-os-qemu-boot-diagnostics
+          path: altech-qemu-serial.log
+          if-no-files-found: ignore
+          retention-days: 3
+ || true
+          OVMF_CODE=""
+          while IFS= read -r candidate; do
+            if [[ -r "$candidate" && -s "$candidate" ]]; then
+              OVMF_CODE="$(readlink -f "$candidate")"
+              break
+            fi
+          done < <(dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\.fd
+          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
+          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
+          timeout --signal=TERM 100s qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -cpu max \
+            -m 4096 \
+            -smp 2 \
+            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
+            -bios "$OVMF_CODE" \
+            -display none \
+            -serial file:altech-qemu-serial.log \
+            -monitor none \
+            -no-reboot &
+          QEMU_PID=$!
+
+          sleep 75
+          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            wait "$QEMU_PID" || true
+            echo "::error::QEMU exited before the boot smoke-test window completed."
+            exit 1
+          fi
+
+          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
+          kill -TERM "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
+          echo "Serial output (may be empty if the guest does not use a serial console):"
+          if [[ -f altech-qemu-serial.log ]]; then
+            tail -n 120 altech-qemu-serial.log
+          fi
+
+      - name: Upload QEMU boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: altech-os-qemu-boot-diagnostics
+          path: altech-qemu-serial.log
+          if-no-files-found: ignore
+          retention-days: 3
+ || true)
+          test -n "$OVMF_CODE" && [[ -r "$OVMF_CODE" && -s "$OVMF_CODE" ]] || {
+            echo "::error::Readable OVMF_CODE firmware file not found"
+            ls -la /usr/share/OVMF || true
+            exit 1
+          }
+          echo "Using UEFI firmware: $OVMF_CODE"
 
           echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
           echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
