@@ -83,9 +83,20 @@ jobs:
             fi
           done < <(dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\\.fd$' || true)
 
+          # Ubuntu's OVMF package may list OVMF_CODE symlinks whose
+          # targets are not installed. Fall back to its bundled generic image.
           if [[ -z "$OVMF_CODE" ]]; then
-            echo "::error::Could not find a readable OVMF_CODE firmware image"
-            dpkg -L ovmf
+            for candidate in /usr/share/ovmf/OVMF.fd /usr/share/qemu/OVMF.fd; do
+              if [[ -r "$candidate" && -s "$candidate" ]]; then
+                OVMF_CODE="$(readlink -f "$candidate")"
+                break
+              fi
+            done
+          fi
+
+          if [[ -z "$OVMF_CODE" ]]; then
+            echo "::error::No readable OVMF UEFI firmware image found"
+            find /usr/share -maxdepth 3 -iname '*ovmf*.fd' -ls || true
             exit 1
           fi
 
