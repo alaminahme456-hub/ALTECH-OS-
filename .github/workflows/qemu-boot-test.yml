@@ -1,0 +1,110 @@
+name: ALTECH OS QEMU boot smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful virtual-disk workflow run ID"
+        required: true
+        type: string
+        default: "50436870829"
+  workflow_run:
+    workflows: ["Build ALTECH OS virtual disk"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: altech-os-qemu-boot-test
+  cancel-in-progress: false
+
+jobs:
+  qemu-boot:
+    name: Boot QCOW2 disk with QEMU
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Select source artifact run
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_run" ]]; then
+            echo "SOURCE_RUN_ID=${{ github.event.workflow_run.id }}" >> "$GITHUB_ENV"
+          else
+            echo "SOURCE_RUN_ID=${{ inputs.source_run_id }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download QCOW2 artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh run download "$SOURCE_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name altech-os-qcow2 \
+            --dir artifact
+          find artifact -maxdepth 3 -type f -printf '%p (%s bytes)\\n'
+          DISK="$(find artifact -type f -name '*.qcow2' -print -quit)"
+          test -n "$DISK" || { echo "::error::QCOW2 file not found in downloaded artifact"; exit 1; }
+          echo "QCOW2_PATH=$DISK" >> "$GITHUB_ENV"
+          HASH_FILE="$(find artifact -type f -name 'altech-os-qcow2.sha256' -print -quit)"
+          test -n "$HASH_FILE" || { echo "::error::Checksum file missing"; exit 1; }
+          (cd "$(dirname "$HASH_FILE")" && sha256sum -c "$(basename "$HASH_FILE")")
+
+      - name: Install QEMU and UEFI firmware
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf qemu-utils
+          qemu-system-x86_64 --version
+          qemu-img info "$QCOW2_PATH"
+
+      - name: Run headless QEMU boot smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f \
+            \( -name 'OVMF_CODE_4M.fd' -o -name 'OVMF_CODE.fd' \) -print -quit)"
+          test -n "$OVMF_CODE" || { echo "::error::UEFI OVMF firmware not found"; exit 1; }
+
+          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
+          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
+          timeout --signal=TERM 100s qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -cpu max \
+            -m 4096 \
+            -smp 2 \
+            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
+            -bios "$OVMF_CODE" \
+            -display none \
+            -serial file:altech-qemu-serial.log \
+            -monitor none \
+            -no-reboot &
+          QEMU_PID=$!
+
+          sleep 75
+          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            wait "$QEMU_PID" || true
+            echo "::error::QEMU exited before the boot smoke-test window completed."
+            exit 1
+          fi
+
+          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
+          kill -TERM "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
+          echo "Serial output (may be empty if the guest does not use a serial console):"
+          if [[ -f altech-qemu-serial.log ]]; then
+            tail -n 120 altech-qemu-serial.log
+          fi
+
+      - name: Upload QEMU boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: altech-os-qemu-boot-diagnostics
+          path: altech-qemu-serial.log
+          if-no-files-found: ignore
+          retention-days: 3
