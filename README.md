@@ -6,7 +6,7 @@ ALTECH OS is a planned, custom Linux distribution focused on gaming laptops, wit
 
 ## Project status
 
-Early development. The first branding milestone is now included in the custom Bazzite-based image: ALTECH OS system identity, terminal welcome text, branding metadata and a system-wide wallpaper asset. The wallpaper is installed but is not yet forced as the default Plasma wallpaper. This repository does not yet produce a bootable installer ISO.
+Early development. The custom Bazzite-based image includes ALTECH OS system identity, terminal welcome text, branding metadata, a system-wide wallpaper asset, and an ALTGAMING Plymouth boot splash theme. The wallpaper is installed but is not yet forced as the default Plasma wallpaper. This repository does not yet produce a bootable installer ISO.
 
 ## Design goals
 
@@ -32,6 +32,7 @@ Bazzite is used as an upstream foundation; ALTECH OS is an independent customiza
 - Terminal login banner and welcome message.
 - Machine-readable branding metadata at `/usr/share/altech-os/branding.json`.
 - Black, gold and green ALTECH wallpaper asset at `/usr/share/backgrounds/altech-os/altech-os-wallpaper.svg`.
+- ALTGAMING animated Plymouth startup theme, included in the image initramfs.
 
 The upstream Fedora/Bazzite compatibility identifiers are retained in `/etc/os-release`; only the human-readable distribution identity is customized.
 
@@ -58,6 +59,7 @@ The upstream Fedora/Bazzite compatibility identifiers are retained in `/etc/os-r
 ## Current limitations
 
 - The wallpaper is installed as an available system asset; default Plasma wallpaper selection still needs to be configured and tested.
+- The ALTGAMING Plymouth theme is configured and included in the generated initramfs; its appearance and handoff must still be verified on physical laptop hardware.
 - No ALTECH desktop shell or installer has been implemented yet.
 - Hardware support and game compatibility are not yet certified.
 - A 4 GB RAM laptop may be suitable for basic desktop use, but modern games commonly require more memory and stronger graphics hardware.
