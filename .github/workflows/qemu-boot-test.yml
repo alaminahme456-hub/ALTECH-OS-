@@ -103,6 +103,32 @@ jobs:
           echo "Using UEFI firmware: $OVMF_CODE"
           echo "OVMF_CODE=$OVMF_CODE" >> "$GITHUB_ENV"
 
+      - name: Inspect QCOW2 partition table and installed fstab
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo modprobe nbd max_part=16
+          sudo qemu-nbd --connect=/dev/nbd0 "$QCOW2_PATH"
+          trap 'sudo qemu-nbd --disconnect /dev/nbd0 >/dev/null 2>&1 || true' EXIT
+          sudo partprobe /dev/nbd0
+          echo "=== Virtual disk partitions and filesystem UUIDs ==="
+          sudo lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS /dev/nbd0
+          echo "=== Filesystem signatures ==="
+          sudo blkid /dev/nbd0p* || true
+          ROOT_PART="$(lsblk -lnpo NAME,LABEL /dev/nbd0 | awk '$2=="root"{print $1; exit}')"
+          if [[ -z "$ROOT_PART" ]]; then
+            echo "::error::No filesystem labelled root found in QCOW2."
+            exit 1
+          fi
+          sudo mkdir -p /mnt/altech-root
+          sudo mount -o ro "$ROOT_PART" /mnt/altech-root
+          echo "=== Installed /etc/fstab ==="
+          sudo cat /mnt/altech-root/etc/fstab || true
+          echo "=== Installed mount units referencing boot filesystems ==="
+          sudo find /mnt/altech-root/etc/systemd/system /mnt/altech-root/usr/lib/systemd/system -maxdepth 2 -type f \\
+            \( -name '*boot*.mount' -o -name '*efi*.mount' \) -print 2>/dev/null | head -50 || true
+          sudo umount /mnt/altech-root
+
       - name: Run headless QEMU boot smoke test
         shell: bash
         run: |
