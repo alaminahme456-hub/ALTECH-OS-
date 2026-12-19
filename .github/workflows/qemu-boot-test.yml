@@ -103,31 +103,44 @@ jobs:
           echo "Using UEFI firmware: $OVMF_CODE"
           echo "OVMF_CODE=$OVMF_CODE" >> "$GITHUB_ENV"
 
-      - name: Inspect QCOW2 partition table and installed fstab
+      - name: Inspect QCOW2 partitions and boot configuration
         shell: bash
         run: |
           set -euo pipefail
           sudo modprobe nbd max_part=16
           sudo qemu-nbd --connect=/dev/nbd0 "$QCOW2_PATH"
-          trap 'sudo qemu-nbd --disconnect /dev/nbd0 >/dev/null 2>&1 || true' EXIT
+          trap 'sudo umount /mnt/altech-root 2>/dev/null || true; sudo umount /mnt/altech-boot 2>/dev/null || true; sudo umount /mnt/altech-efi 2>/dev/null || true; sudo qemu-nbd --disconnect /dev/nbd0 >/dev/null 2>&1 || true' EXIT
           sudo partprobe /dev/nbd0
-          echo "=== Virtual disk partitions and filesystem UUIDs ==="
+          sudo udevadm settle
+          echo "=== Partition table and filesystem UUIDs ==="
           sudo lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS /dev/nbd0
-          echo "=== Filesystem signatures ==="
           sudo blkid /dev/nbd0p* || true
-          ROOT_PART="$(lsblk -lnpo NAME,LABEL /dev/nbd0 | awk '$2=="root"{print $1; exit}')"
-          if [[ -z "$ROOT_PART" ]]; then
-            echo "::error::No filesystem labelled root found in QCOW2."
-            exit 1
-          fi
-          sudo mkdir -p /mnt/altech-root
-          sudo mount -o ro "$ROOT_PART" /mnt/altech-root
-          echo "=== Installed /etc/fstab ==="
-          sudo cat /mnt/altech-root/etc/fstab || true
-          echo "=== Installed mount units referencing boot filesystems ==="
-          sudo find /mnt/altech-root/etc/systemd/system /mnt/altech-root/usr/lib/systemd/system -maxdepth 2 -type f \\
-            \( -name '*boot*.mount' -o -name '*efi*.mount' \) -print 2>/dev/null | head -50 || true
-          sudo umount /mnt/altech-root
+
+          sudo mkdir -p /mnt/altech-root /mnt/altech-boot /mnt/altech-efi
+          sudo mount -o ro /dev/nbd0p4 /mnt/altech-root
+          sudo mount -o ro /dev/nbd0p3 /mnt/altech-boot
+          sudo mount -o ro /dev/nbd0p2 /mnt/altech-efi
+
+          echo "=== Root filesystem top-level ==="
+          sudo ls -la /mnt/altech-root | head -100
+          echo "=== Root /etc and fstab locations ==="
+          sudo ls -ld /mnt/altech-root/etc /mnt/altech-root/usr/etc 2>/dev/null || true
+          for f in /mnt/altech-root/etc/fstab /mnt/altech-root/usr/etc/fstab; do
+            if sudo test -f "$f"; then
+              echo "--- $f ---"
+              sudo cat "$f"
+            fi
+          done
+          echo "=== Boot partition contents ==="
+          sudo find /mnt/altech-boot -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -150
+          echo "=== EFI partition contents ==="
+          sudo find /mnt/altech-efi -maxdepth 5 -type f -printf '%p (%s bytes)\\n' | head -150
+          echo "=== UUID references in boot configuration ==="
+          sudo grep -RInaE 'UUID=|PARTUUID=|root=|boot=|efi' /mnt/altech-root/boot /mnt/altech-root/usr/lib/ostree-boot /mnt/altech-boot /mnt/altech-efi 2>/dev/null | head -250 || true
+          echo "=== Installed systemd mount units ==="
+          sudo find /mnt/altech-root/etc/systemd /mnt/altech-root/usr/lib/systemd -type f \\
+            \( -name '*.mount' -o -name '*.swap' \) -print 2>/dev/null | head -150 || true
+          echo "=== Root mount completed; diagnostics collected ==="
 
       - name: Run headless QEMU boot smoke test
         shell: bash
