@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ALTGAMING
+Description=ALTECH OS animated gaming startup splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/altgaming
+ScriptFile=/usr/share/plymouth/themes/altgaming/altgaming.script
