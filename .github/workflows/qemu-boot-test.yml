@@ -122,20 +122,29 @@ jobs:
           QEMU_PID=$!
           trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
 
-          for attempt in $(seq 1 75); do
+          BOOT_REACHED=0
+          for attempt in $(seq 1 180); do
+            if [[ -f altech-qemu-serial.log ]] && grep -Eqi 'Reached target .* (Multi-User System|Graphical Interface)' altech-qemu-serial.log; then
+              BOOT_REACHED=1
+              break
+            fi
             if ! kill -0 "$QEMU_PID" 2>/dev/null; then
               wait "$QEMU_PID" || QEMU_EXIT=$?
               echo "::error::QEMU exited during boot (exit code: ${QEMU_EXIT:-unknown})."
-              [[ ! -f altech-qemu-serial.log ]] || tail -n 160 altech-qemu-serial.log
+              [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
               exit 1
             fi
             sleep 1
           done
 
-          echo "PASS: QEMU remained running for 75 seconds with the ALTECH OS disk attached."
-          if [[ -f altech-qemu-serial.log ]]; then
-            tail -n 160 altech-qemu-serial.log
+          if [[ "$BOOT_REACHED" -ne 1 ]]; then
+            echo "::error::Guest did not report reaching the multi-user or graphical systemd target within 180 seconds."
+            [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
+            exit 1
           fi
+
+          echo "PASS: ALTECH OS reached a normal systemd boot target under QEMU."
+          tail -n 200 altech-qemu-serial.log
 
       - name: Upload QEMU boot diagnostics
         if: always()
