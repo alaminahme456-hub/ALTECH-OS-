@@ -58,7 +58,11 @@ jobs:
           echo "QCOW2_PATH=$DISK" >> "$GITHUB_ENV"
           HASH_FILE="$(find artifact -type f -name 'altech-os-qcow2.sha256' -print -quit)"
           test -n "$HASH_FILE" || { echo "::error::Checksum file missing"; exit 1; }
-          (cd "$(dirname "$HASH_FILE")" && sha256sum -c "$(basename "$HASH_FILE")")
+          EXPECTED_HASH="$(awk '{print $1}' "$HASH_FILE")"
+          ACTUAL_HASH="$(sha256sum "$DISK" | awk '{print $1}')"
+          echo "Expected SHA256: $EXPECTED_HASH"
+          echo "Actual SHA256:   $ACTUAL_HASH"
+          test "$EXPECTED_HASH" = "$ACTUAL_HASH" || { echo "::error::QCOW2 checksum mismatch"; exit 1; }
 
       - name: Install QEMU and UEFI firmware
         shell: bash
