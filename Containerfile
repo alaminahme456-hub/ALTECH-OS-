@@ -6,6 +6,7 @@ FROM ghcr.io/ublue-os/bazzite:stable
 RUN dnf install -y plymouth-plugin-script && dnf clean all
 
 # Install ALTECH visual assets and the early-boot Plymouth theme.
+# The theme uses explicit sprite layers for consistent rendering across displays.
 COPY branding/altech-os-wallpaper.svg /usr/share/backgrounds/altech-os/altech-os-wallpaper.svg
 COPY branding/plymouth/altgaming/ /usr/share/plymouth/themes/altgaming/
 
