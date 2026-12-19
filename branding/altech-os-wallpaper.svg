@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#050807"/>
+      <stop offset="0.55" stop-color="#0a100d"/>
+      <stop offset="1" stop-color="#11100a"/>
+    </linearGradient>
+    <radialGradient id="greenGlow">
+      <stop offset="0" stop-color="#19a86b" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#19a86b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="goldGlow">
+      <stop offset="0" stop-color="#d7a83e" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#d7a83e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24c982" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#24c982" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#d6ad53" stop-opacity=".08"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#9db5a6" stroke-opacity=".055" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1.5" fill="#d9b65d" fill-opacity=".18"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#grid)"/>
+  <ellipse cx="1470" cy="470" rx="650" ry="560" fill="url(#greenGlow)" filter="url(#soft)"/>
+  <ellipse cx="350" cy="880" rx="560" ry="360" fill="url(#goldGlow)" filter="url(#soft)"/>
+  <g fill="none" stroke="url(#line)">
+    <path d="M1030 0C1290 190 1510 290 1920 300" stroke-width="2"/>
+    <path d="M900 0C1200 260 1510 410 1920 430" stroke-width="1"/>
+    <path d="M1160 1080C1350 830 1560 710 1920 650" stroke-width="2"/>
+    <path d="M0 760C420 680 650 700 980 900" stroke-width="1"/>
+    <circle cx="1460" cy="520" r="300" stroke="#cda84f" stroke-opacity=".3" stroke-width="1.5"/>
+    <circle cx="1460" cy="520" r="370" stroke="#2ac987" stroke-opacity=".16" stroke-dasharray="4 18" stroke-width="2"/>
+  </g>
+  <g transform="translate(1460 520)" fill="none" stroke-linecap="round">
+    <path d="M-150 0A150 150 0 1 1 150 0A150 150 0 1 1 -150 0" stroke="#20bd7c" stroke-opacity=".22" stroke-width="2"/>
+    <path d="M-105 -105L0 -165L105 -105L105 105L0 165L-105 105Z" stroke="#d5ad55" stroke-opacity=".45" stroke-width="2"/>
+    <path d="M0 -165V165M-105 -105L105 105M105 -105L-105 105" stroke="#20bd7c" stroke-opacity=".2" stroke-width="1"/>
+    <circle r="22" fill="#d4ad56" fill-opacity=".9" stroke="none"/>
+    <circle r="54" stroke="#d4ad56" stroke-opacity=".45" stroke-width="1"/>
+  </g>
+  <g transform="translate(150 0)">
+    <rect x="0" y="414" width="7" height="180" rx="3.5" fill="#24c982"/>
+    <text x="48" y="500" fill="#f4f2e9" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="104" font-weight="750" letter-spacing="8">ALTECH</text>
+    <text x="53" y="574" fill="#d9b65d" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="34" font-weight="600" letter-spacing="15">OPERATING SYSTEM</text>
+    <path d="M52 625H510" stroke="#24c982" stroke-opacity=".7" stroke-width="2"/>
+    <text x="52" y="690" fill="#aab7ae" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" letter-spacing="3">BRING YOUR IMAGINATION TO LIFE</text>
+  </g>
+  <g fill="#d7b65d" fill-opacity=".65">
+    <circle cx="112" cy="130" r="3"/><circle cx="1740" cy="160" r="3"/>
+    <circle cx="1820" cy="860" r="2"/><circle cx="720" cy="960" r="2"/>
+  </g>
+  <text x="150" y="1000" fill="#77877c" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" letter-spacing="4">ALTECH • LINUX GAMING PLATFORM</text>
+</svg>
