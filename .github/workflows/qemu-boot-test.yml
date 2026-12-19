@@ -11,7 +11,7 @@ on:
         description: "Successful virtual-disk workflow run ID"
         required: true
         type: string
-        default: "50436870829"
+        default: "50469698047"
   workflow_run:
     workflows: ["Build ALTECH OS virtual disk"]
     types: [completed]
@@ -40,22 +40,22 @@ jobs:
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "SOURCE_RUN_ID=${{ inputs.source_run_id }}" >> "$GITHUB_ENV"
           else
-            echo "SOURCE_RUN_ID=50436870829" >> "$GITHUB_ENV"
+            echo "SOURCE_RUN_ID=50469698047" >> "$GITHUB_ENV"
           fi
 
-      - name: Download QCOW2 artifact
+      - name: Download QCOW2 artifact and verify checksum
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
+          set -euo pipefail
           gh run download "$SOURCE_RUN_ID" \
             --repo "$GITHUB_REPOSITORY" \
             --name altech-os-qcow2 \
             --dir artifact
-          find artifact -maxdepth 3 -type f -printf '%p (%s bytes)\\n'
+          find artifact -maxdepth 4 -type f -printf '%p (%s bytes)\\n'
           DISK="$(find artifact -type f -name '*.qcow2' -print -quit)"
-          test -n "$DISK" || { echo "::error::QCOW2 file not found in downloaded artifact"; exit 1; }
-          echo "QCOW2_PATH=$DISK" >> "$GITHUB_ENV"
+          test -n "$DISK" || { echo "::error::QCOW2 file not found"; exit 1; }
           HASH_FILE="$(find artifact -type f -name 'altech-os-qcow2.sha256' -print -quit)"
           test -n "$HASH_FILE" || { echo "::error::Checksum file missing"; exit 1; }
           EXPECTED_HASH="$(awk '{print $1}' "$HASH_FILE")"
@@ -63,24 +63,41 @@ jobs:
           echo "Expected SHA256: $EXPECTED_HASH"
           echo "Actual SHA256:   $ACTUAL_HASH"
           test "$EXPECTED_HASH" = "$ACTUAL_HASH" || { echo "::error::QCOW2 checksum mismatch"; exit 1; }
+          echo "QCOW2_PATH=$DISK" >> "$GITHUB_ENV"
 
       - name: Install QEMU and UEFI firmware
         shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf qemu-utils
           qemu-system-x86_64 --version
           qemu-img info "$QCOW2_PATH"
 
+          OVMF_CODE=""
+          while IFS= read -r candidate; do
+            resolved="$(readlink -f "$candidate")"
+            if [[ -r "$resolved" && -s "$resolved" ]]; then
+              OVMF_CODE="$resolved"
+              break
+            fi
+          done < <(dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\\.fd$' || true)
+
+          if [[ -z "$OVMF_CODE" ]]; then
+            echo "::error::Could not find a readable OVMF_CODE firmware image"
+            dpkg -L ovmf
+            exit 1
+          fi
+
+          echo "Using UEFI firmware: $OVMF_CODE"
+          echo "OVMF_CODE=$OVMF_CODE" >> "$GITHUB_ENV"
+
       - name: Run headless QEMU boot smoke test
         shell: bash
         run: |
           set -euo pipefail
-          echo "Installed OVMF firmware files:"
-          dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\.fd
-          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
-          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
-          timeout --signal=TERM 100s qemu-system-x86_64 \
+          echo "Starting ALTECH OS QCOW2 under QEMU with UEFI."
+          qemu-system-x86_64 \
             -machine q35,accel=tcg \
             -cpu max \
             -m 4096 \
@@ -92,112 +109,21 @@ jobs:
             -monitor none \
             -no-reboot &
           QEMU_PID=$!
+          trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
 
-          sleep 75
-          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-            wait "$QEMU_PID" || true
-            echo "::error::QEMU exited before the boot smoke-test window completed."
-            exit 1
-          fi
-
-          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
-          kill -TERM "$QEMU_PID" 2>/dev/null || true
-          wait "$QEMU_PID" 2>/dev/null || true
-          echo "Serial output (may be empty if the guest does not use a serial console):"
-          if [[ -f altech-qemu-serial.log ]]; then
-            tail -n 120 altech-qemu-serial.log
-          fi
-
-      - name: Upload QEMU boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: altech-os-qemu-boot-diagnostics
-          path: altech-qemu-serial.log
-          if-no-files-found: ignore
-          retention-days: 3
- || true
-          OVMF_CODE=""
-          while IFS= read -r candidate; do
-            if [[ -r "$candidate" && -s "$candidate" ]]; then
-              OVMF_CODE="$(readlink -f "$candidate")"
-              break
+          for attempt in $(seq 1 75); do
+            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+              wait "$QEMU_PID" || QEMU_EXIT=$?
+              echo "::error::QEMU exited during boot (exit code: ${QEMU_EXIT:-unknown})."
+              [[ ! -f altech-qemu-serial.log ]] || tail -n 160 altech-qemu-serial.log
+              exit 1
             fi
-          done < <(dpkg -L ovmf | grep -E '/OVMF_CODE(_4M)?\.fd
-          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
-          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
-          timeout --signal=TERM 100s qemu-system-x86_64 \
-            -machine q35,accel=tcg \
-            -cpu max \
-            -m 4096 \
-            -smp 2 \
-            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
-            -bios "$OVMF_CODE" \
-            -display none \
-            -serial file:altech-qemu-serial.log \
-            -monitor none \
-            -no-reboot &
-          QEMU_PID=$!
+            sleep 1
+          done
 
-          sleep 75
-          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-            wait "$QEMU_PID" || true
-            echo "::error::QEMU exited before the boot smoke-test window completed."
-            exit 1
-          fi
-
-          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
-          kill -TERM "$QEMU_PID" 2>/dev/null || true
-          wait "$QEMU_PID" 2>/dev/null || true
-          echo "Serial output (may be empty if the guest does not use a serial console):"
+          echo "PASS: QEMU remained running for 75 seconds with the ALTECH OS disk attached."
           if [[ -f altech-qemu-serial.log ]]; then
-            tail -n 120 altech-qemu-serial.log
-          fi
-
-      - name: Upload QEMU boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: altech-os-qemu-boot-diagnostics
-          path: altech-qemu-serial.log
-          if-no-files-found: ignore
-          retention-days: 3
- || true)
-          test -n "$OVMF_CODE" && [[ -r "$OVMF_CODE" && -s "$OVMF_CODE" ]] || {
-            echo "::error::Readable OVMF_CODE firmware file not found"
-            ls -la /usr/share/OVMF || true
-            exit 1
-          }
-          echo "Using UEFI firmware: $OVMF_CODE"
-
-          echo "Starting ALTECH OS QCOW2 under QEMU (TCG software emulation)."
-          echo "This checks that QEMU can start the UEFI virtual machine and keep it running."
-          timeout --signal=TERM 100s qemu-system-x86_64 \
-            -machine q35,accel=tcg \
-            -cpu max \
-            -m 4096 \
-            -smp 2 \
-            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
-            -bios "$OVMF_CODE" \
-            -display none \
-            -serial file:altech-qemu-serial.log \
-            -monitor none \
-            -no-reboot &
-          QEMU_PID=$!
-
-          sleep 75
-          if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-            wait "$QEMU_PID" || true
-            echo "::error::QEMU exited before the boot smoke-test window completed."
-            exit 1
-          fi
-
-          echo "QEMU remained running for 75 seconds with the ALTECH OS disk attached."
-          kill -TERM "$QEMU_PID" 2>/dev/null || true
-          wait "$QEMU_PID" 2>/dev/null || true
-          echo "Serial output (may be empty if the guest does not use a serial console):"
-          if [[ -f altech-qemu-serial.log ]]; then
-            tail -n 120 altech-qemu-serial.log
+            tail -n 160 altech-qemu-serial.log
           fi
 
       - name: Upload QEMU boot diagnostics
