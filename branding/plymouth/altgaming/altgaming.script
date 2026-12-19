@@ -32,10 +32,10 @@ for (i = 0; i < 4; i++) {
     dots[i].SetOpacity(0.22);
 }
 
-dots[0].SetPosition(center_x - dot_width / 2, ring_y - ring_offset - dot_height / 2);
-dots[1].SetPosition(center_x + ring_offset - dot_width / 2, ring_y - dot_height / 2);
-dots[2].SetPosition(center_x - dot_width / 2, ring_y + ring_offset - dot_height / 2);
-dots[3].SetPosition(center_x - ring_offset - dot_width / 2, ring_y - dot_height / 2);
+dots[0].SetPosition(center_x - dot_width / 2, ring_y - ring_offset - dot_height / 2, 30);
+dots[1].SetPosition(center_x + ring_offset - dot_width / 2, ring_y - dot_height / 2, 30);
+dots[2].SetPosition(center_x - dot_width / 2, ring_y + ring_offset - dot_height / 2, 30);
+dots[3].SetPosition(center_x - ring_offset - dot_width / 2, ring_y - dot_height / 2, 30);
 
 frame = 0;
 fun refresh_callback() {
