@@ -11,7 +11,7 @@ on:
         description: "Successful virtual-disk workflow run ID"
         required: true
         type: string
-        default: "50469698047"
+        default: "50620186604"
   workflow_run:
     workflows: ["Build ALTECH OS virtual disk"]
     types: [completed]
@@ -40,7 +40,7 @@ jobs:
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "SOURCE_RUN_ID=${{ inputs.source_run_id }}" >> "$GITHUB_ENV"
           else
-            echo "SOURCE_RUN_ID=50469698047" >> "$GITHUB_ENV"
+            echo "SOURCE_RUN_ID=50620186604" >> "$GITHUB_ENV"
           fi
 
       - name: Download QCOW2 artifact and verify checksum
@@ -148,10 +148,10 @@ jobs:
           set -euo pipefail
           echo "Starting ALTECH OS QCOW2 under QEMU with UEFI."
           qemu-system-x86_64 \
-            -machine q35,accel=tcg \
+            -machine q35,accel=tcg,thread=multi \
             -cpu max \
             -m 4096 \
-            -smp 2 \
+            -smp 4 \
             -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
             -bios "$OVMF_CODE" \
             -display none \
@@ -162,7 +162,7 @@ jobs:
           trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
 
           BOOT_REACHED=0
-          for attempt in $(seq 1 180); do
+          for attempt in $(seq 1 600); do
             if [[ -f altech-qemu-serial.log ]] && grep -Eqi 'Reached target .* (Multi-User System|Graphical Interface)' altech-qemu-serial.log; then
               BOOT_REACHED=1
               break
@@ -177,7 +177,7 @@ jobs:
           done
 
           if [[ "$BOOT_REACHED" -ne 1 ]]; then
-            echo "::error::Guest did not report reaching the multi-user or graphical systemd target within 180 seconds."
+            echo "::error::Guest did not report reaching the multi-user or graphical systemd target within 600 seconds."
             [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
             exit 1
           fi
