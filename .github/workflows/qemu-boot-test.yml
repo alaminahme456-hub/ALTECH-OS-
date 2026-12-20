@@ -136,10 +136,10 @@ jobs:
           echo "=== EFI partition contents ==="
           sudo find /mnt/altech-efi -maxdepth 5 -type f -printf '%p (%s bytes)\\n' | head -150
           echo "=== UUID references in boot configuration ==="
-          sudo grep -RInaE 'UUID=|PARTUUID=|root=|boot=|efi' /mnt/altech-root/boot /mnt/altech-root/usr/lib/ostree-boot /mnt/altech-boot /mnt/altech-efi 2>/dev/null | head -250 || true
+          sudo grep -RInIE 'UUID=|PARTUUID=|root=|boot=|efi' /mnt/altech-root/boot /mnt/altech-root/usr/lib/ostree-boot /mnt/altech-boot /mnt/altech-efi 2>/dev/null | head -250 || true
           echo "=== Installed systemd mount units ==="
-          sudo find /mnt/altech-root/etc/systemd /mnt/altech-root/usr/lib/systemd -type f \\
-            \( -name '*.mount' -o -name '*.swap' \) -print 2>/dev/null | head -150 || true
+          sudo find /mnt/altech-root/etc/systemd /mnt/altech-root/usr/lib/systemd -type f -name '*.mount' -print 2>/dev/null | head -150 || true
+
           echo "=== Root mount completed; diagnostics collected ==="
 
       - name: Run headless QEMU boot smoke test
