@@ -19,3 +19,5 @@ RUN chmod +x /tmp/altech-build.sh && /tmp/altech-build.sh && rm -f /tmp/altech-b
 
 # Validate bootc image structure during the build.
 RUN bootc container lint
+
+# Rebuild to validate the extended, faster QEMU boot smoke test against a fresh disk.
