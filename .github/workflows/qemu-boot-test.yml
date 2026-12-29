@@ -147,8 +147,12 @@ jobs:
         run: |
           set -euo pipefail
           echo "Starting ALTECH OS QCOW2 under QEMU with UEFI."
+          # QEMU machine properties and accelerator properties are separate.
+          # Passing thread=multi to -machine makes QEMU reject the machine type.
+          touch altech-qemu-serial.log altech-qemu-stderr.log
           qemu-system-x86_64 \
-            -machine q35,accel=tcg,thread=multi \
+            -machine q35 \
+            -accel tcg,thread=multi \
             -cpu max \
             -m 4096 \
             -smp 4 \
@@ -157,7 +161,7 @@ jobs:
             -display none \
             -serial file:altech-qemu-serial.log \
             -monitor none \
-            -no-reboot &
+            -no-reboot 2>altech-qemu-stderr.log &
           QEMU_PID=$!
           trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
 
@@ -171,6 +175,7 @@ jobs:
               wait "$QEMU_PID" || QEMU_EXIT=$?
               echo "::error::QEMU exited during boot (exit code: ${QEMU_EXIT:-unknown})."
               [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
+              [[ ! -f altech-qemu-stderr.log ]] || tail -n 100 altech-qemu-stderr.log
               exit 1
             fi
             sleep 1
@@ -179,6 +184,7 @@ jobs:
           if [[ "$BOOT_REACHED" -ne 1 ]]; then
             echo "::error::Guest did not report reaching the multi-user or graphical systemd target within 600 seconds."
             [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
+            [[ ! -f altech-qemu-stderr.log ]] || tail -n 100 altech-qemu-stderr.log
             exit 1
           fi
 
@@ -190,6 +196,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: altech-os-qemu-boot-diagnostics
-          path: altech-qemu-serial.log
+          path: |
+            altech-qemu-serial.log
+            altech-qemu-stderr.log
           if-no-files-found: ignore
           retention-days: 3
