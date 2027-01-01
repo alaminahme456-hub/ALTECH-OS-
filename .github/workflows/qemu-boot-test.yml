@@ -143,49 +143,74 @@ jobs:
         run: |
           set -euo pipefail
           echo "Starting ALTECH OS QCOW2 under QEMU with UEFI."
-          # QEMU machine properties and accelerator properties are separate.
-          # Passing thread=multi to -machine makes QEMU reject the machine type.
+          # OSTree/bootc may request a one-time reboot while finalizing the
+          # initial deployment. -no-reboot lets the test observe that reset
+          # instead of silently restarting the VM; we then boot the same disk
+          # a second time and require a real systemd boot target.
           touch altech-qemu-serial.log altech-qemu-stderr.log
-          qemu-system-x86_64 \
-            -machine q35 \
-            -accel tcg,thread=multi \
-            -cpu max \
-            -m 4096 \
-            -smp 4 \
-            -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
-            -bios "$OVMF_CODE" \
-            -display none \
-            -serial file:altech-qemu-serial.log \
-            -monitor none \
-            -no-reboot 2>altech-qemu-stderr.log &
-          QEMU_PID=$!
-          trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
-
           BOOT_REACHED=0
-          for attempt in $(seq 1 600); do
-            if [[ -f altech-qemu-serial.log ]] && grep -Eqi 'Reached target .* (Multi-User System|Graphical Interface)' altech-qemu-serial.log; then
-              BOOT_REACHED=1
-              break
+
+          for boot_attempt in 1 2; do
+            SERIAL_LOG="altech-qemu-serial-attempt-${boot_attempt}.log"
+            STDERR_LOG="altech-qemu-stderr-attempt-${boot_attempt}.log"
+            touch "$SERIAL_LOG" "$STDERR_LOG"
+            echo "=== QEMU boot attempt ${boot_attempt}/2 ==="
+
+            qemu-system-x86_64 \
+              -machine q35 \
+              -accel tcg,thread=multi \
+              -cpu max \
+              -m 4096 \
+              -smp 4 \
+              -drive "file=$QCOW2_PATH,format=qcow2,if=virtio" \
+              -bios "$OVMF_CODE" \
+              -display none \
+              -serial "file:$SERIAL_LOG" \
+              -monitor none \
+              -no-reboot 2>"$STDERR_LOG" &
+            QEMU_PID=$!
+            set +e
+            for attempt in $(seq 1 600); do
+              if grep -Eqi 'Reached target .* (Multi-User System|Graphical Interface)' "$SERIAL_LOG"; then
+                BOOT_REACHED=1
+                break
+              fi
+              if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+                wait "$QEMU_PID"
+                QEMU_EXIT=$?
+                break
+              fi
+              sleep 1
+            done
+            if [[ "$BOOT_REACHED" -ne 1 ]] && kill -0 "$QEMU_PID" 2>/dev/null; then
+              kill "$QEMU_PID" 2>/dev/null
+              wait "$QEMU_PID" 2>/dev/null
+              QEMU_EXIT=124
             fi
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              wait "$QEMU_PID" || QEMU_EXIT=$?
-              echo "::error::QEMU exited during boot (exit code: ${QEMU_EXIT:-unknown})."
-              [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
-              [[ ! -f altech-qemu-stderr.log ]] || tail -n 100 altech-qemu-stderr.log
-              exit 1
+            set -e
+
+            cat "$SERIAL_LOG" >> altech-qemu-serial.log
+            cat "$STDERR_LOG" >> altech-qemu-stderr.log
+
+            if [[ "$BOOT_REACHED" -eq 1 ]]; then
+              echo "PASS: ALTECH OS reached a normal systemd boot target on attempt ${boot_attempt}."
+              tail -n 200 "$SERIAL_LOG"
+              exit 0
             fi
-            sleep 1
+
+            if [[ "${QEMU_EXIT:-unknown}" != "124" ]] && grep -Eqi 'reboot: Restarting system|Reached target .*System Reboot|systemd-reboot.service' "$SERIAL_LOG" && [[ "$boot_attempt" -eq 1 ]]; then
+              echo "Detected a guest-requested first-boot reboot. Retrying the same QCOW2 disk once."
+              continue
+            fi
+
+            echo "::error::QEMU did not reach a normal systemd boot target on attempt ${boot_attempt} (exit code: ${QEMU_EXIT:-unknown})."
+            tail -n 250 "$SERIAL_LOG" || true
+            tail -n 100 "$STDERR_LOG" || true
+            exit 1
           done
 
-          if [[ "$BOOT_REACHED" -ne 1 ]]; then
-            echo "::error::Guest did not report reaching the multi-user or graphical systemd target within 600 seconds."
-            [[ ! -f altech-qemu-serial.log ]] || tail -n 200 altech-qemu-serial.log
-            [[ ! -f altech-qemu-stderr.log ]] || tail -n 100 altech-qemu-stderr.log
-            exit 1
-          fi
-
-          echo "PASS: ALTECH OS reached a normal systemd boot target under QEMU."
-          tail -n 200 altech-qemu-serial.log
+          echo "::error::ALTECH OS did not reach a normal systemd boot target after the permitted first-boot reboot."
+          exit 1
 
       - name: Upload QEMU boot diagnostics
         if: always()
