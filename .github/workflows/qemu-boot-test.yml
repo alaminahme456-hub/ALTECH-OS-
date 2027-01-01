@@ -193,6 +193,8 @@ jobs:
             cat "$STDERR_LOG" >> altech-qemu-stderr.log
 
             if [[ "$BOOT_REACHED" -eq 1 ]]; then
+              kill "$QEMU_PID" 2>/dev/null || true
+              wait "$QEMU_PID" 2>/dev/null || true
               echo "PASS: ALTECH OS reached a normal systemd boot target on attempt ${boot_attempt}."
               tail -n 200 "$SERIAL_LOG"
               exit 0
